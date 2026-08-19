@@ -3,7 +3,12 @@
   <header><div class="mark">X</div><div><p class="eyebrow">POST · ARCHIVE</p><h1>帖子存档</h1></div></header>
   <section id="loading" class="state"><span class="spinner"></span><p>正在识别当前帖子…</p></section>
   <section id="ready" class="post hidden"><p class="status"><span></span>已识别 X 帖子</p><h2 id="author"></h2><p id="preview" class="preview"></p>
-    <label class="option"><span><strong>下载帖子图片</strong><small>导出 ZIP，离线查看图片</small></span><input id="download-images" type="checkbox" role="switch"><span class="switch"></span></label>
+    <span class="segmented" role="radiogroup" aria-label="导出格式">
+      <button type="button" class="segment" role="radio" aria-checked="true" data-format="markdown">Markdown</button>
+      <button type="button" class="segment" role="radio" aria-checked="false" data-format="archive">完整帖子</button>
+      <button type="button" class="segment" role="radio" aria-checked="false" data-format="image">帖子图片</button>
+    </span>
+    <p class="hint">Markdown：仅 .md；完整帖子：.md + 图片 ZIP；帖子图片：生成一张整帖 PNG 卡片</p>
     <button id="save" type="button"><span id="save-label">保存 Markdown</span><span>↓</span></button><p id="feedback" class="feedback"></p>
   </section>
   <section id="unsupported" class="state hidden"><div class="empty">↗</div><h2>当前页面暂不支持</h2><p id="error-message">请打开一条 X 帖子的详情页。</p></section>

@@ -1,17 +1,34 @@
 import { postToMarkdown } from '../core/markdown'
+import { readExportFormat } from '../core/preferences'
 import { createSingleFlight } from '../core/single-flight'
-import type { ContentRequest, ContentResponse, ExportRequest, ExportResponse, QuickSaveResponse } from '../core/types'
+import type { ContentRequest, ContentResponse, ExportFormat, ExportRequest, ExportResponse, QuickSaveResponse } from '../core/types'
+import { renderPostImage } from './card'
 import { extractXPost, isPostPage } from './extractor'
 
 let quickSaveHandler: (() => Promise<QuickSaveResponse>) | undefined
+let forcedFormat: ExportFormat | undefined
+
+// 所有入口（页面按钮 / 快捷键 / Popup）共用的保存函数，阻止并发重复导出
+const runSave = createSingleFlight<ExportResponse>(async () => {
+  try {
+    const format = forcedFormat ?? await readExportFormat()
+    forcedFormat = undefined
+    const post = extractXPost()
+    const request: ExportRequest = format === 'image'
+      ? { type: 'EXPORT_POST', post, format, imageDataUrl: await renderPostImage(post) }
+      : { type: 'EXPORT_POST', post, format, markdown: postToMarkdown(post) }
+    return await chrome.runtime.sendMessage(request) as ExportResponse
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : '保存失败，请稍后重试' }
+  }
+})
 
 chrome.runtime.onMessage.addListener((request: ContentRequest, _sender, reply: (value: ContentResponse | QuickSaveResponse) => void) => {
-  if (request.type === 'QUICK_SAVE') {
-    if (!quickSaveHandler) {
-      reply({ success: false, error: '请打开一条 X 帖子的详情页后再试' })
-      return false
-    }
-    void quickSaveHandler().then(reply)
+  if (request.type === 'QUICK_SAVE' || request.type === 'SAVE_IMAGE') {
+    if (request.type === 'SAVE_IMAGE' && !runSave.isRunning()) forcedFormat = 'image'
+    void runSave.run().then((result) => reply(result.success
+      ? { success: true }
+      : { success: false, error: result.error }))
     return true
   }
 
@@ -26,9 +43,16 @@ chrome.runtime.onMessage.addListener((request: ContentRequest, _sender, reply: (
   return false
 })
 
-function summary(result: ExportResponse, images: boolean): string {
+function progressLabel(format: ExportFormat): string {
+  if (format === 'image') return '正在生成帖子图片…'
+  if (format === 'archive') return '正在下载图片并打包…'
+  return '正在生成 Markdown…'
+}
+
+function resultLabel(result: ExportResponse, format: ExportFormat): string {
   if (!result.success) return result.error
-  if (!images) return 'Markdown 已保存'
+  if (format === 'image') return '帖子图片已保存'
+  if (format === 'markdown') return 'Markdown 已保存'
   return result.failedImages
     ? `已保存 ${result.downloadedImages} 张，${result.failedImages} 张保留网络地址`
     : `完整帖子已保存 · ${result.downloadedImages} 张图片`
@@ -53,29 +77,16 @@ function mountQuickSave(): void {
     timer = window.setTimeout(() => note.classList.remove('show'), 5000)
   }
 
-  const save = createSingleFlight<QuickSaveResponse>(async () => {
-    button.disabled = true; button.textContent = '…'
-    try {
-      const stored = await chrome.storage.local.get('downloadImages')
-      const downloadImages = stored.downloadImages === true
-      show(downloadImages ? '正在下载图片并打包…' : '正在生成 Markdown…')
-      const post = extractXPost()
-      const request: ExportRequest = { type: 'EXPORT_POST', post, markdown: postToMarkdown(post), downloadImages }
-      const response = await chrome.runtime.sendMessage(request) as ExportResponse
-      show(summary(response, downloadImages))
-      return response.success ? { success: true } : response
-    } catch (error) {
-      const message = error instanceof Error ? error.message : '保存失败，请稍后重试'
-      show(message)
-      return { success: false, error: message }
-    } finally {
-      button.disabled = false; button.textContent = '存'
-    }
-  })
-
   quickSaveHandler = () => {
-    if (save.isRunning()) show('正在保存，请稍候…')
-    return save.run()
+    if (runSave.isRunning()) { show('正在保存，请稍候…'); return runSave.run().then((result) => result.success ? { success: true } : { success: false, error: result.error }) }
+    button.disabled = true; button.textContent = '…'
+    return (async (): Promise<QuickSaveResponse> => {
+      const format = forcedFormat ?? await readExportFormat()
+      show(progressLabel(format))
+      const result = await runSave.run()
+      show(resultLabel(result, format))
+      return result.success ? { success: true } : { success: false, error: result.error }
+    })().finally(() => { button.disabled = false; button.textContent = '存' })
   }
   button.addEventListener('click', () => { void quickSaveHandler?.() })
   document.documentElement.append(host)

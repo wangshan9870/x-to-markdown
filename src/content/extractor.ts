@@ -25,6 +25,7 @@ export function extractXPost(): XPost {
   const authorName = Array.from(userName?.querySelectorAll('span') || [])
     .map((span) => span.textContent?.trim()).find((value) => value && !value.startsWith('@')) || username
   const time = article.querySelector<HTMLTimeElement>('time')
+  const avatar = article.querySelector<HTMLImageElement>('img[src*="profile_images"]')
   const images = Array.from(article.querySelectorAll<HTMLImageElement>('[data-testid="tweetPhoto"] img'))
     .map((image) => ({ src: image.currentSrc || image.src, alt: image.alt || undefined }))
     .filter((image, index, all) => Boolean(image.src) && all.findIndex((item) => item.src === image.src) === index)
@@ -33,5 +34,6 @@ export function extractXPost(): XPost {
     id, authorName, username, publishedAt: time?.dateTime,
     sourceUrl: `${location.origin}/${username.replace(/^@/, '')}/status/${id}`,
     html: text?.innerHTML || '<p>此帖子没有文本内容。</p>', images,
+    avatarUrl: avatar?.currentSrc || avatar?.src || undefined,
   }
 }

@@ -16,9 +16,9 @@ X to Markdown 是本地优先的 Chrome 扩展：不需要账号、后端或数�
 ## 功能
 
 - 根据当前 URL 精确识别单条帖子，避免误存回复或推荐内容
-- 提取作者、用户名、发布时间、正文、来源和帖子图片
-- 默认导出 Markdown，并保留网络图片
-- 可选择下载原始尺寸图片，导出 Markdown 与 `images/` 组成的 ZIP
+- 提取作者、用户名、发布时间、正文、来源、头像和帖子图片
+- 导出设置支持三种格式：Markdown（保留网络图片）、完整帖子（.md + `images/` ZIP）、帖子图片（整帖 PNG 卡片）
+- 帖子图片卡片：白底卡片，含作者头像、昵称、@handle、正文、原图与来源水印，适合直接分享
 - 个别图片失败时保留网络地址并显示失败数量
 - 在帖子页面右下角提供快捷保存入口
 - 支持 `Alt+Shift+X` 快捷键直接保存当前帖子
@@ -28,7 +28,7 @@ X to Markdown 是本地优先的 Chrome 扩展：不需要账号、后端或数�
 
 ## 快捷键
 
-在 X 帖子详情页按 `Alt+Shift+X`，可以直接触发与右下角“存”按钮相同的保存流程。快捷键会沿用 Popup 中的“下载帖子图片”偏好。
+在 X 帖子详情页按 `Alt+Shift+X`，可以直接触发与右下角“存”按钮相同的保存流程。快捷键会沿用 Popup 中的导出格式偏好。
 
 如需修改快捷键，请打开 `chrome://extensions/shortcuts`。如果扩展刚更新但当前帖子页尚未刷新，快捷保存会通过扩展图标提示刷新页面后重试。
 
@@ -46,7 +46,7 @@ npm run build
 
 打开 `chrome://extensions`，开启开发者模式，点击“加载已解压的扩展程序”，选择生成的 `dist` 目录。
 
-打开 `x.com/{username}/status/{id}` 或旧版 `twitter.com` 帖子详情页。你可以在扩展 Popup 中选择是否下载图片，也可以使用页面右下角的“存”按钮。快捷按钮会沿用 Popup 中保存的图片偏好。
+打开 `x.com/{username}/status/{id}` 或旧版 `twitter.com` 帖子详情页。你可以在扩展 Popup 的导出设置中切换格式（Markdown / 完整帖子 / 帖子图片），也可以使用页面右下角的“存”按钮。快捷按钮会沿用 Popup 中保存的导出格式偏好。
 
 ## ZIP 结构
 
@@ -62,7 +62,7 @@ username-statusId.zip
 
 - `activeTab`：读取用户当前主动打开的帖子。
 - `downloads`：把 Markdown 或 ZIP 保存到本地。
-- `storage`：只保存“是否下载图片”的本地偏好。
+- `storage`：只保存导出格式的本地偏好。
 - `x.com` 和 `twitter.com`：识别、读取当前帖子。
 - `pbs.twimg.com`：仅在用户选择图片归档后获取帖子图片。
 
@@ -96,10 +96,10 @@ X、Twitter 及相关名称、商标和标识归其各自权利人所有。本�
 ## 开发结构
 
 ```text
-src/content/     页面识别、帖子定位和快捷入口
-src/background/  图片下载、ZIP 和浏览器下载
-src/core/        Markdown、媒体和文件名规则
-src/popup/       扩展弹窗
+src/content/     页面识别、帖子定位、快捷入口和整帖图片卡片
+src/background/  图片下载、ZIP、PNG 和浏览器下载
+src/core/        导出偏好、Markdown、纯文本与文件名规则
+src/popup/       扩展弹窗（导出设置）
 tests/           单元测试
 ```
 

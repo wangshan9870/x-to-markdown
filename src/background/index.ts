@@ -23,13 +23,18 @@ async function save(url: string, filename: string): Promise<void> {
 
 async function run(request: ExportRequest): Promise<ExportResponse> {
   const base = postBasename(request.post.username, request.post.id)
-  if (!request.downloadImages) {
-    await save(`data:text/markdown;charset=utf-8,${encodeURIComponent(request.markdown)}`, `${base}.md`)
+  if (request.format === 'image') {
+    if (!request.imageDataUrl) return { success: false, error: '图片渲染结果为空' }
+    await save(request.imageDataUrl, `${base}.png`)
+    return { success: true, downloadedImages: 0, failedImages: 0 }
+  }
+  if (request.format === 'markdown') {
+    await save(`data:text/markdown;charset=utf-8,${encodeURIComponent(request.markdown ?? '')}`, `${base}.md`)
     return { success: true, downloadedImages: 0, failedImages: 0 }
   }
 
   const zip = new JSZip()
-  let markdown = request.markdown
+  let markdown = request.markdown ?? ''
   let downloadedImages = 0
   let failedImages = 0
   for (const [index, source] of [...new Set(request.post.images.map((image) => image.src))].entries()) {
